@@ -10,6 +10,7 @@ import fr.paris.lutece.portal.web.l10n.LocaleService;
 import fr.paris.lutece.util.html.HtmlTemplate;
 import fr.paris.lutece.util.httpaccess.HttpAccess;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
+import fr.paris.lutece.util.httpaccess.InvalidResponseStatus;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -111,7 +112,21 @@ public class CaptchEtatService implements ICaptchaEngine
             String strContext = AppPropertiesService.getProperty( PROPERTY_CAPTCHA_CONTEXT, DEFAULT_CAPTCHA_CONTEXT );
 
             String strUrlImg = buildCaptchaUrl( strApiBaseUrl, strContext, "image", null );
-            JsonNode strCaptchaResponse = getCaptchaIMG( strUrlImg, strToken );
+            JsonNode strCaptchaResponse;
+            try
+            {
+                strCaptchaResponse = getCaptchaIMG( strUrlImg, strToken );
+            }
+            catch( InvalidResponseStatus e )
+            {
+                if ( !isTokenRejected( e ) )
+                {
+                    throw e;
+                }
+                // token rejected before its expiry (revoked, secret rotated): one new token, one new try
+                strToken = renewAccessToken( strToken );
+                strCaptchaResponse = getCaptchaIMG( strUrlImg, strToken );
+            }
 
             if ( strCaptchaResponse != null )
             {
@@ -195,7 +210,7 @@ public class CaptchEtatService implements ICaptchaEngine
         return sbUrl.toString( );
     }
 
-    private JsonNode getCaptchaIMG( String strUrl, String strToken )
+    private JsonNode getCaptchaIMG( String strUrl, String strToken ) throws InvalidResponseStatus
     {
         HttpAccess httpAccess = new HttpAccess( );
         Map<String, String> headers = new HashMap<>( );
@@ -210,11 +225,50 @@ public class CaptchEtatService implements ICaptchaEngine
                 return new ObjectMapper( ).readTree( strResponseJson );
             }
         }
+        catch( InvalidResponseStatus e )
+        {
+            if ( isTokenRejected( e ) )
+            {
+                throw e;
+            }
+            AppLogService.error( "CaptchEtat: JSON call error", e );
+        }
         catch( Exception e )
         {
             AppLogService.error( "CaptchEtat: JSON call error", e );
         }
         return null;
+    }
+
+    /**
+     * Tells whether the API refused the access token (HTTP 401)
+     *
+     * @param e
+     *            the error of the call
+     * @return true if the token was refused
+     */
+    private static boolean isTokenRejected( InvalidResponseStatus e )
+    {
+        return e.getResponseStatus( ) == HttpStatus.SC_UNAUTHORIZED;
+    }
+
+    /**
+     * Forgets a token refused by the API and requests a new one
+     *
+     * @param strRejectedToken
+     *            the refused token
+     * @return the new token
+     * @throws HttpAccessException
+     *             if the token cannot be obtained
+     */
+    private synchronized String renewAccessToken( String strRejectedToken ) throws HttpAccessException
+    {
+        if ( strRejectedToken != null && strRejectedToken.equals( _strAccessToken ) )
+        {
+            AppLogService.info( "CaptchEtat: access token refused by the API, a new token is requested." );
+            _strAccessToken = null;
+        }
+        return getAccessToken( );
     }
 
     private byte[] getCaptchaSound( String strUrl, String strToken )
@@ -275,6 +329,16 @@ public class CaptchEtatService implements ICaptchaEngine
         return _strAccessToken;
     }
 
+    private static String postValidation( String strUrl, String strJsonBody, String strToken ) throws HttpAccessException
+    {
+        HttpAccess httpAccess = new HttpAccess( );
+        Map<String, String> headers = new HashMap<>( );
+        headers.put( HttpHeaders.AUTHORIZATION, PREFIX_BEARER + strToken );
+        headers.put( HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON );
+
+        return httpAccess.doPostJSON( strUrl, strJsonBody, headers, null );
+    }
+
     public boolean validateApi( String strUuid, String strCode )
     {
         if ( strUuid == null || strCode == null || strUuid.isEmpty( ) || strCode.isEmpty( ) )
@@ -295,12 +359,19 @@ public class CaptchEtatService implements ICaptchaEngine
             jsonNode.put( CODE, strCode );
             String strJsonBody = mapper.writeValueAsString( jsonNode );
 
-            HttpAccess httpAccess = new HttpAccess( );
-            Map<String, String> headers = new HashMap<>( );
-            headers.put( HttpHeaders.AUTHORIZATION, PREFIX_BEARER + strToken );
-            headers.put( HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON );
-
-            String strResponse = httpAccess.doPostJSON( strUrl, strJsonBody, headers, null );
+            String strResponse;
+            try
+            {
+                strResponse = postValidation( strUrl, strJsonBody, strToken );
+            }
+            catch( InvalidResponseStatus e )
+            {
+                if ( !isTokenRejected( e ) )
+                {
+                    throw e;
+                }
+                strResponse = postValidation( strUrl, strJsonBody, renewAccessToken( strToken ) );
+            }
 
             if ( strResponse != null )
             {
