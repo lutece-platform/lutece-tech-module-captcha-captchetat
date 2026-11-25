@@ -70,7 +70,7 @@ if (!window.captchetatWidgetBound) {
         if(loader) loader.classList.remove('d-none');
 
         try {
-            const response = await fetch('jsp/site/Portal.jsp?page=captchetat&view=refreshCaptcha', {
+            const response = await fetch('jsp/site/plugins/captcha/modules/captchetat/RefreshCaptcha.jsp', {
                 method: 'GET',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest'

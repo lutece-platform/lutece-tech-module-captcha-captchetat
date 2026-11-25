@@ -102,6 +102,42 @@ public class CaptchEtatService implements ICaptchaEngine
         return validateApi( strUuid, strCode );
     }
 
+    /**
+     * JSON of a new captcha for the refresh button of the widget: uuid, image and audio (null without sound), or an error
+     *
+     * @return the JSON
+     */
+    public String getRefreshJson( )
+    {
+        try
+        {
+            CaptchEtatData data = generateCaptchaData( );
+
+            if ( data != null )
+            {
+                ObjectNode json = new ObjectMapper( ).createObjectNode( );
+                json.put( "uuid", data.getUuid( ) );
+                json.put( "image", data.getImageBase64( ) );
+
+                if ( data.getAudioBase64( ) != null )
+                {
+                    json.put( "audio", data.getAudioBase64( ) );
+                }
+                else
+                {
+                    json.putNull( "audio" );
+                }
+                return json.toString( );
+            }
+            return "{\"error\": \"Impossible de récupérer les données Captcha\"}";
+        }
+        catch( Exception e )
+        {
+            AppLogService.error( "Error refreshing CaptchEtat", e );
+            return "{\"error\": \"Erreur interne serveur\"}";
+        }
+    }
+
     public CaptchEtatData generateCaptchaData( )
     {
         try
