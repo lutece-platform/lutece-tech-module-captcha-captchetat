@@ -25,23 +25,23 @@ You must configure the API keys provided by the PISTE platform in the file `WEB-
 
  `# OAuth2 Authentication (PISTE)` 
 
- `captchetat.security.token.url=https://sandbox-oauth.piste.gouv.fr/api/oauth/token` 
+ `captchetat.api.token.url=https://sandbox-oauth.piste.gouv.fr/api/oauth/token` 
 
- `captchetat.security.client_id=VOTRE_CLIENT_ID` 
+ `captchetat.client.id=VOTRE_CLIENT_ID` 
 
- `captchetat.security.client_secret=VOTRE_CLIENT_SECRET` 
+ `captchetat.client.secret=VOTRE_CLIENT_SECRET` 
 
 # Activation (Datastore)
 
 This module acts as a provider for the **Captcha** plugin. To enable it, you must configure the default provider in the **Datastore** (do not modify properties files directly).
 
-In the Back Office, go to **System > Properties Management (Datastore)** and set the following key:
+In the Back Office, open the technical administration (`jsp/admin/AdminTechnicalMenu.jsp`), panel **Captcha configuration** (right `CORE_PROPERTIES_MANAGEMENT`), choose **CaptchEtat** and save. The panel stores the following datastore key:
 
  
 *  **Key:**  `captcha.defaultProvider` 
-*  **Value:**  `captchetat` 
+*  **Value:**  `CaptchEtat` (engine name, case-sensitive) 
 
-If the key does not exist, create it. Once set, all standard Lutece captchas will switch to CaptchEtat.
+Any other value (for instance `captchetat` in lower case) matches no engine: no captcha is asked on the site, and the panel warns about it. Once set, all standard Lutece captchas will switch to CaptchEtat.
 
 
 [Maven documentation and reports](https://dev.lutece.paris.fr/plugins/module-captcha-captchetat/)

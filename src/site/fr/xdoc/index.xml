@@ -28,9 +28,9 @@
             <p><code># PISTE API Configuration</code></p>
             <p><code>captchetat.api.url=https://sandbox-api.piste.gouv.fr/piste/captchetat/v2</code></p>
             <p><code># OAuth2 Authentication (PISTE)</code></p>
-            <p><code>captchetat.security.token.url=https://sandbox-oauth.piste.gouv.fr/api/oauth/token</code></p>
-            <p><code>captchetat.security.client_id=VOTRE_CLIENT_ID</code></p>
-            <p><code>captchetat.security.client_secret=VOTRE_CLIENT_SECRET</code></p>
+            <p><code>captchetat.api.token.url=https://sandbox-oauth.piste.gouv.fr/api/oauth/token</code></p>
+            <p><code>captchetat.client.id=VOTRE_CLIENT_ID</code></p>
+            <p><code>captchetat.client.secret=VOTRE_CLIENT_SECRET</code></p>
 
         </section>
 
@@ -40,11 +40,11 @@
                 Pour l'activer, vous ne devez pas modifier les fichiers properties, mais utiliser le <strong>Datastore</strong>.
             </p>
             <p>
-                Dans le Back Office, allez dans <strong>Système > Gestion des propriétés (Datastore)</strong> et définissez la clé suivante :
+                Dans le Back Office, ouvrez l'administration technique (<code>jsp/admin/AdminTechnicalMenu.jsp</code>), panneau <strong>Configuration du captcha</strong> (droit <code>CORE_PROPERTIES_MANAGEMENT</code>), choisissez <strong>CaptchEtat</strong> et enregistrez. Le panneau enregistre la clé suivante du datastore :
             </p>
             <ul>
                 <li><strong>Clé :</strong> <code>captcha.defaultProvider</code></li>
-                <li><strong>Valeur :</strong> <code>captchetat</code></li>
+                <li><strong>Valeur :</strong> <code>CaptchEtat</code> (nom du moteur, sensible à la casse)</li>
             </ul>
             <p>
                 Si la clé n'existe pas, vous pouvez la créer. Une fois définie, tous les captchas standards de Lutece utiliseront CaptchEtat.
