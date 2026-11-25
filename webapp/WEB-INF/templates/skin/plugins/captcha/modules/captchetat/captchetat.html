@@ -6,18 +6,21 @@
             <#if captchetat_image_data??>
                 <@cImg id='captchetat_image_display' src='${captchetat_image_data}' alt='#i18n{module.captcha.captchetat.message.image}' class='img-thumbnail m-0' />
             <#else>
-                <@cAlert class='danger'>#i18n{module.captcha.captchetat.error.loading}</@cAlert>
+                <#-- API failed at rendering: an empty hidden image, shown by the first successful refresh -->
+                <img id="captchetat_image_display" alt="#i18n{module.captcha.captchetat.message.image}" class="img-thumbnail m-0 d-none">
+                <div data-captchetat-error><@cAlert class='danger'>#i18n{module.captcha.captchetat.error.loading}</@cAlert></div>
             </#if>
             <@cIcon name='loader-2' class='text-primary position-absolute top-50 start-50 translate-middle d-none fs-2' id='captcha_loading_spinner' />
         </@cCol>
         <@cCol>
-            <#if captchetat_sound_data??><audio id="captchetat_audio_player" src="${captchetat_sound_data}" class="d-none"></audio></#if>
+            <audio id="captchetat_audio_player"<#if captchetat_sound_data??> src="${captchetat_sound_data}"</#if> class="d-none"></audio>
             <@cBtnGroup label='#i18n{module.captcha.captchetat.message.actions}'>
-            <#if captchetat_sound_data??>
+                <#-- hidden while the captcha has no sound; the script shows it when a refresh brings one -->
+                <span data-captchetat-audio-control<#if !captchetat_sound_data??> class="d-none"</#if>>
                 <@cBtn class='secondary' params={ 'data-captchetat-action': 'play-audio' } type='button' label='#i18n{module.captcha.captchetat.message.sound}' btnClass='visually-hidden'>
                     <@cIcon name='volume' />
                 </@cBtn>
-            </#if>
+                </span>
                 <@cBtn class='primary' params={ 'data-captchetat-action': 'refresh' } type='button' label='#i18n{module.captcha.captchetat.message.reloaded}' btnClass='visually-hidden'>
                     <@cIcon name='refresh' />
                 </@cBtn>
@@ -88,7 +91,11 @@ if (!window.captchetatWidgetBound) {
 
             if(imgElement) {
                 imgElement.src = dataResponse.image;
+                imgElement.classList.remove('d-none');
             }
+            widget.querySelectorAll('[data-captchetat-error]').forEach(function (error) {
+                error.classList.add('d-none');
+            });
 
             if(audioPlayer) {
                 if(dataResponse.audio) {
@@ -98,6 +105,8 @@ if (!window.captchetatWidgetBound) {
                     audioPlayer.removeAttribute('src');
                 }
             }
+            const audioControl = widget.querySelector('[data-captchetat-audio-control]');
+            if(audioControl) audioControl.classList.toggle('d-none', !dataResponse.audio);
 
             if(answerInput) answerInput.value = '';
             if(status) statusMessage = status.dataset.msgRefreshed;
