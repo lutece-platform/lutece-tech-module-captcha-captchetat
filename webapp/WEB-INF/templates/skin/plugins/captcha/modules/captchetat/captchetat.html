@@ -2,7 +2,7 @@
 <@cInput type='hidden' class='' id='captchetat_uuid' name='captchetat_uuid' value=captchetat_uuid! />
 <@cField label='#i18n{module.captcha.captchetat.message.response}' for='captchetat_answer' required=true>
     <@cRow class='align-items-center'>
-        <@cCol class='col-auto'>
+        <@cCol class='col-auto position-relative'>
             <#if captchetat_image_data??>
                 <@cImg id='captchetat_image_display' src='${captchetat_image_data}' alt='#i18n{module.captcha.captchetat.message.image}' class='img-thumbnail m-0' />
             <#else>
@@ -10,7 +10,7 @@
                 <img id="captchetat_image_display" alt="#i18n{module.captcha.captchetat.message.image}" class="img-thumbnail m-0 d-none">
                 <div data-captchetat-error><@cAlert class='danger'>#i18n{module.captcha.captchetat.error.loading}</@cAlert></div>
             </#if>
-            <@cIcon name='loader-2' class='text-primary position-absolute top-50 start-50 translate-middle d-none fs-2' id='captcha_loading_spinner' />
+            <@cSpinner class='text-primary position-absolute top-50 start-50 translate-middle d-none' id='captcha_loading_spinner' />
         </@cCol>
         <@cCol>
             <audio id="captchetat_audio_player"<#if captchetat_sound_data??> src="${captchetat_sound_data}"</#if> class="d-none"></audio>
