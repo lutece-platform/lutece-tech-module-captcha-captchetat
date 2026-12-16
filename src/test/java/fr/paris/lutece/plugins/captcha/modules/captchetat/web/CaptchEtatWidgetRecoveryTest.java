@@ -78,7 +78,7 @@ public class CaptchEtatWidgetRecoveryTest
     public void testScriptRestoresTheWidget( ) throws IOException
     {
         String strScript = script( );
-        assertTrue( strScript.contains( "imgElement.classList.remove('d-none')" ), "a successful refresh must show the image" );
+        assertTrue( strScript.contains( "imgElement.classList.replace('d-none', 'd-block')" ), "a successful refresh must show the image" );
         assertTrue( strScript.contains( "[data-captchetat-error]" ), "a successful refresh must hide the loading alert" );
         assertTrue( strScript.contains( "[data-captchetat-audio-control]" ), "the audio button must follow the sound of the refreshed captcha" );
     }
