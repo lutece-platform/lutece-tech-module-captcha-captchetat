@@ -50,5 +50,18 @@
                 Si la clé n'existe pas, vous pouvez la créer. Une fois définie, tous les captchas standards de Lutece utiliseront CaptchEtat.
             </p>
         </section>
+        <section name="CAPTCHA audio et Content-Security-Policy">
+            <p>
+                Le son du CAPTCHA est donné au navigateur sous la forme d'une URI <code>data:</code>. Le module déclare
+                <code>media-src data:</code> aux en-têtes de sécurité du core (lutece-core 8.1.0 ou plus récent), qui l'ajoutent à l'exécution
+                à la <code>Content-Security-Policy</code> des pages ; la source est listée dans <strong>Système &gt; En-têtes de sécurité</strong>,
+                section des sources déclarées par les modules, où elle peut être refusée.
+            </p>
+            <p>
+                Le core n'ajoute que les sources des plugins activés : quand le plugin <code>captchetat</code> est désactivé, le CAPTCHA
+                fonctionne toujours mais, avec la Content-Security-Policy par défaut (sans <code>media-src</code>), son audio est muet.
+                Gardez le plugin activé, ou ajoutez <code>media-src 'self' data:</code> à la politique.
+            </p>
+        </section>
     </body>
 </document>

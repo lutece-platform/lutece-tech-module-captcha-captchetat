@@ -48,5 +48,18 @@
                 If the key does not exist, create it. Once set, all standard Lutece captchas will switch to CaptchEtat.
             </p>
         </section>
+        <section name="Audio CAPTCHA and Content-Security-Policy">
+            <p>
+                The sound of the CAPTCHA is given to the browser as a <code>data:</code> URI. The module declares
+                <code>media-src data:</code> to the security headers of the core (lutece-core 8.1.0 or later), which add it at run time to the
+                <code>Content-Security-Policy</code> of the pages; it is listed in <strong>System &gt; Security headers</strong>, section of
+                the sources declared by the modules, where it can be refused.
+            </p>
+            <p>
+                The core adds the sources of the enabled plugins only: when the plugin <code>captchetat</code> is disabled, the CAPTCHA
+                still works but, under the default Content-Security-Policy (no <code>media-src</code>), its audio is silent. Keep the plugin
+                enabled, or add <code>media-src 'self' data:</code> to the policy.
+            </p>
+        </section>
     </body>
 </document>

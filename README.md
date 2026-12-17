@@ -44,6 +44,13 @@ In the Back Office, open the technical administration (`jsp/admin/AdminTechnical
 Any other value (for instance `captchetat` in lower case) matches no engine: no captcha is asked on the site, and the panel warns about it. Once set, all standard Lutece captchas will switch to CaptchEtat.
 
 
+# Audio CAPTCHA and Content-Security-Policy
+
+The sound of the CAPTCHA is given to the browser as a `data:` URI. The module declares `media-src data:` to the security headers of the core (lutece-core 8.1.0 or later), which add it at run time to the `Content-Security-Policy` of the pages; it is listed in **System > Security headers** , section of the sources declared by the modules, where it can be refused.
+
+The core adds the sources of the enabled plugins only: when the plugin `captchetat` is disabled, the CAPTCHA still works but, under the default Content-Security-Policy (no `media-src` ), its audio is silent. Keep the plugin enabled, or add `media-src 'self' data:` to the policy.
+
+
 [Maven documentation and reports](https://dev.lutece.paris.fr/plugins/module-captcha-captchetat/)
 
 
