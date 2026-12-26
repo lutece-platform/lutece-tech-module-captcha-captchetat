@@ -156,7 +156,7 @@ public class CaptchEtatServiceTokenTest extends LuteceTestCase
     @Test
     public void testUnreadableTokenIsNotLogged( )
     {
-        String strValidToken = _strValidToken.getAndSet( "canary\" canary" );
+        String strValidToken = _strValidToken.getAndSet( "T\",\"x\":canarytoken,\"y\":\"" );
         List<String> listMessages = new java.util.concurrent.CopyOnWriteArrayList<>( );
         org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( "lutece.application" );
         org.apache.logging.log4j.Level level = logger.getLevel( );
@@ -166,7 +166,11 @@ public class CaptchEtatServiceTokenTest extends LuteceTestCase
             @Override
             public void append( org.apache.logging.log4j.core.LogEvent event )
             {
-                listMessages.add( event.getMessage( ).getFormattedMessage( ) + " " + event.getThrown( ) );
+                listMessages.add( event.getMessage( ).getFormattedMessage( ) );
+                for ( Throwable t = event.getThrown( ); t != null; t = t.getCause( ) )
+                {
+                    listMessages.add( t.toString( ) );
+                }
             }
         };
         appender.start( );
@@ -183,7 +187,7 @@ public class CaptchEtatServiceTokenTest extends LuteceTestCase
             appender.stop( );
         }
         _strValidToken.set( strValidToken );
-        assertTrue( listMessages.stream( ).anyMatch( m -> m.contains( "Unexpected error during CaptchEtat validation: HttpAccessException" ) ), listMessages.toString( ) );
         assertTrue( listMessages.stream( ).noneMatch( m -> m.contains( "canary" ) ), listMessages.toString( ) );
+        assertTrue( listMessages.stream( ).anyMatch( m -> m.contains( "Unexpected error during CaptchEtat validation: HttpAccessException" ) ), listMessages.toString( ) );
     }
 }
