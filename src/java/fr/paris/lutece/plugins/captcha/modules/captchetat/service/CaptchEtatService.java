@@ -12,6 +12,7 @@ import fr.paris.lutece.util.httpaccess.HttpAccess;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
 import fr.paris.lutece.util.httpaccess.InvalidResponseStatus;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -133,7 +134,7 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         catch( Exception e )
         {
-            AppLogService.error( "Error refreshing CaptchEtat", e );
+            logError( "Error refreshing CaptchEtat", e );
             return "{\"error\": \"Erreur interne serveur\"}";
         }
     }
@@ -187,7 +188,7 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         catch ( Exception e )
         {
-            AppLogService.error( "CaptchEtat: Technical error during data generation", e );
+            logError( "CaptchEtat: Technical error during data generation", e );
         }
 
         return null;
@@ -267,11 +268,11 @@ public class CaptchEtatService implements ICaptchaEngine
             {
                 throw e;
             }
-            AppLogService.error( "CaptchEtat: JSON call error", e );
+            logError( "CaptchEtat: JSON call error", e );
         }
         catch( Exception e )
         {
-            AppLogService.error( "CaptchEtat: JSON call error", e );
+            logError( "CaptchEtat: JSON call error", e );
         }
         return null;
     }
@@ -325,9 +326,33 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         catch ( Exception e )
         {
-            AppLogService.error( "CaptchEtat: Audio call error", e );
+            logError( "CaptchEtat: Audio call error", e );
         }
         return null;
+    }
+
+    /**
+     * Logs a failure. The message of an HTTP or JSON failure may quote the answer of the API: only its status or its type is written.
+     *
+     * @param strMessage
+     *            the message
+     * @param e
+     *            the failure
+     */
+    private static void logError( String strMessage, Exception e )
+    {
+        if ( e instanceof InvalidResponseStatus )
+        {
+            AppLogService.error( "{}: HTTP status {}", strMessage, ( (InvalidResponseStatus) e ).getResponseStatus( ) );
+        }
+        else if ( e instanceof HttpAccessException || e instanceof JsonProcessingException )
+        {
+            AppLogService.error( "{}: {}", strMessage, ( e.getCause( ) != null ? e.getCause( ) : e ).getClass( ).getSimpleName( ) );
+        }
+        else
+        {
+            AppLogService.error( strMessage, e );
+        }
     }
 
     public synchronized String getAccessToken( ) throws HttpAccessException
@@ -358,8 +383,8 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         catch( Exception e )
         {
-            AppLogService.error( "Error parsing CaptchEtat token response", e );
-            throw new HttpAccessException( "JSON Token Parsing Error", e );
+            // without the cause: its message may quote the token
+            throw new HttpAccessException( "JSON Token Parsing Error: " + e.getClass( ).getSimpleName( ), null );
         }
 
         return _strAccessToken;
@@ -416,7 +441,7 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         catch( Exception e )
         {
-            AppLogService.error( "Unexpected error during CaptchEtat validation", e );
+            logError( "Unexpected error during CaptchEtat validation", e );
         }
 
         return false;

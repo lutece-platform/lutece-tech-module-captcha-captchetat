@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -147,5 +148,42 @@ public class CaptchEtatServiceTokenTest extends LuteceTestCase
         // validation with a revoked token: renewed as well
         _strValidToken.set( "T3" );
         assertTrue( service.validateApi( "u-T3", "CODE" ), "the validation must be retried with a new token" );
+    }
+
+    /**
+     * An answer of the token endpoint that can not be read is logged without the token it holds
+     */
+    @Test
+    public void testUnreadableTokenIsNotLogged( )
+    {
+        String strValidToken = _strValidToken.getAndSet( "canary\" canary" );
+        List<String> listMessages = new java.util.concurrent.CopyOnWriteArrayList<>( );
+        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( "lutece.application" );
+        org.apache.logging.log4j.Level level = logger.getLevel( );
+        org.apache.logging.log4j.core.appender.AbstractAppender appender = new org.apache.logging.log4j.core.appender.AbstractAppender( "logContent", null, null,
+                true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY )
+        {
+            @Override
+            public void append( org.apache.logging.log4j.core.LogEvent event )
+            {
+                listMessages.add( event.getMessage( ).getFormattedMessage( ) + " " + event.getThrown( ) );
+            }
+        };
+        appender.start( );
+        logger.addAppender( appender );
+        logger.setLevel( org.apache.logging.log4j.Level.ALL );
+        try
+        {
+            new CaptchEtatService( ).validateApi( "uuid", "code" );
+        }
+        finally
+        {
+            logger.removeAppender( appender );
+            logger.setLevel( level );
+            appender.stop( );
+        }
+        _strValidToken.set( strValidToken );
+        assertTrue( listMessages.stream( ).anyMatch( m -> m.contains( "Unexpected error during CaptchEtat validation: HttpAccessException" ) ), listMessages.toString( ) );
+        assertTrue( listMessages.stream( ).noneMatch( m -> m.contains( "canary" ) ), listMessages.toString( ) );
     }
 }
