@@ -3,7 +3,7 @@ package fr.paris.lutece.plugins.captcha.modules.captchetat.service;
 import fr.paris.lutece.plugins.captcha.modules.captchetat.business.CaptchEtatData;
 import fr.paris.lutece.plugins.captcha.service.ICaptchaEngine;
 import fr.paris.lutece.portal.service.template.AppTemplateService;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.portal.web.LocalVariables;
 import fr.paris.lutece.portal.web.l10n.LocaleService;
@@ -29,17 +29,29 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpStatus;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Named( "captchEtatService" )
 @ApplicationScoped
 public class CaptchEtatService implements ICaptchaEngine
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
+    private static final RepeatedErrorLog API_ERRORS = new RepeatedErrorLog( LOGGER );
+    // The failures in progress, one for each message and status
+    private static final Set<String> CURRENT_KEYS = ConcurrentHashMap.newKeySet( );
+    private static final String ERROR_DATA = "CaptchEtat: Technical error during data generation";
+    private static final String ERROR_IMAGE = "CaptchEtat: JSON call error";
+    private static final String ERROR_AUDIO = "CaptchEtat: Audio call error";
+    private static final String ERROR_VALIDATION = "Unexpected error during CaptchEtat validation";
     private static final String TEMPLATE_CAPTCHA = "skin/plugins/captcha/modules/captchetat/captchetat.html";
 
     private static final String PROPERTY_TOKEN_URL = "captchetat.api.token.url";
@@ -188,7 +200,7 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         catch ( Exception e )
         {
-            logError( "CaptchEtat: Technical error during data generation", e );
+            logError( ERROR_DATA, e );
         }
 
         return null;
@@ -224,7 +236,8 @@ public class CaptchEtatService implements ICaptchaEngine
         }
         else
         {
-            AppLogService.error( "CaptchEtat: Failed to load captcha data." );
+            // The failure is already written with its cause
+            LOGGER.debug( "CaptchEtat: the captcha is displayed without its data" );
         }
 
         // The language of the page the captcha is in (or of the site), not the one of the server
@@ -259,8 +272,12 @@ public class CaptchEtatService implements ICaptchaEngine
             String strResponseJson = httpAccess.doGet( strUrl, null, null, headers );
             if ( strResponseJson != null )
             {
-                return new ObjectMapper( ).readTree( strResponseJson );
+                JsonNode node = new ObjectMapper( ).readTree( strResponseJson );
+                answered( ERROR_IMAGE );
+                answered( ERROR_DATA );
+                return node;
             }
+            failed( ERROR_IMAGE, "empty answer", new HttpAccessException( "empty answer", null ) );
         }
         catch( InvalidResponseStatus e )
         {
@@ -268,11 +285,11 @@ public class CaptchEtatService implements ICaptchaEngine
             {
                 throw e;
             }
-            logError( "CaptchEtat: JSON call error", e );
+            logError( ERROR_IMAGE, e );
         }
         catch( Exception e )
         {
-            logError( "CaptchEtat: JSON call error", e );
+            logError( ERROR_IMAGE, e );
         }
         return null;
     }
@@ -302,7 +319,7 @@ public class CaptchEtatService implements ICaptchaEngine
     {
         if ( strRejectedToken != null && strRejectedToken.equals( _strAccessToken ) )
         {
-            AppLogService.info( "CaptchEtat: access token refused by the API, a new token is requested." );
+            LOGGER.debug( "CaptchEtat: access token refused by the API, a new token is requested" );
             _strAccessToken = null;
         }
         return getAccessToken( );
@@ -320,19 +337,21 @@ public class CaptchEtatService implements ICaptchaEngine
         {
             if ( response.getCode( ) == HttpStatus.SC_OK )
             {
-                return EntityUtils.toByteArray( response.getEntity( ) );
+                byte [ ] sound = EntityUtils.toByteArray( response.getEntity( ) );
+                answered( ERROR_AUDIO );
+                return sound;
             }
-            AppLogService.error( "CaptchEtat: HTTP Audio Error: " + response.getCode( ) );
+            failed( ERROR_AUDIO, "HTTP status " + response.getCode( ), new HttpAccessException( "HTTP status", null ) );
         }
         catch ( Exception e )
         {
-            logError( "CaptchEtat: Audio call error", e );
+            logError( ERROR_AUDIO, e );
         }
         return null;
     }
 
     /**
-     * Logs a failure. The message of an HTTP or JSON failure may quote the answer of the API: only its status or its type is written.
+     * Logs a failure, written once then counted as long as it lasts. The message of an HTTP or JSON failure may quote the answer of the API: only its status or its type is written.
      *
      * @param strMessage
      *            the message
@@ -343,15 +362,57 @@ public class CaptchEtatService implements ICaptchaEngine
     {
         if ( e instanceof InvalidResponseStatus )
         {
-            AppLogService.error( "{}: HTTP status {}", strMessage, ( (InvalidResponseStatus) e ).getResponseStatus( ) );
+            failed( strMessage, "HTTP status " + ( (InvalidResponseStatus) e ).getResponseStatus( ), e );
         }
         else if ( e instanceof HttpAccessException || e instanceof JsonProcessingException )
         {
-            AppLogService.error( "{}: {}", strMessage, ( e.getCause( ) != null ? e.getCause( ) : e ).getClass( ).getSimpleName( ) );
+            failed( strMessage, RepeatedErrorLog.describe( e ), e );
         }
         else
         {
-            AppLogService.error( strMessage, e );
+            CURRENT_KEYS.add( strMessage );
+            API_ERRORS.error( strMessage, strMessage, e );
+        }
+    }
+
+    /**
+     * Writes a failure without the message of its exception, once then counted
+     *
+     * @param strMessage
+     *            the message
+     * @param strReason
+     *            the status or the type of the failure
+     * @param e
+     *            the failure
+     */
+    private static void failed( String strMessage, String strReason, Exception e )
+    {
+        String strText = strMessage + ": " + strReason;
+        CURRENT_KEYS.add( strText );
+        API_ERRORS.errorWithoutException( strText, strText, e );
+    }
+
+    /**
+     * Tells that the API answered: the failures written with this message are over
+     *
+     * @param strMessage
+     *            the message
+     */
+    private static void answered( String strMessage )
+    {
+        long lCount = 0;
+
+        for ( String strKey : CURRENT_KEYS )
+        {
+            if ( strKey.startsWith( strMessage ) && CURRENT_KEYS.remove( strKey ) )
+            {
+                lCount += API_ERRORS.end( strKey );
+            }
+        }
+
+        if ( lCount > 0 )
+        {
+            LOGGER.info( "CaptchEtat: the API answers again after {} failure(s) on this instance ({})", lCount, strMessage );
         }
     }
 
@@ -379,7 +440,7 @@ public class CaptchEtatService implements ICaptchaEngine
             long expiresIn = root.path( API_KEY_EXPIRES_IN ).asLong( );
             _lTokenExpirationTime = System.currentTimeMillis( ) + ( ( expiresIn - 60 ) * 1000 );
 
-            AppLogService.info( "New CaptchEtat token generated successfully." );
+            LOGGER.debug( "New CaptchEtat token generated" );
         }
         catch( Exception e )
         {
@@ -436,12 +497,13 @@ public class CaptchEtatService implements ICaptchaEngine
 
             if ( strResponse != null )
             {
+                answered( ERROR_VALIDATION );
                 return "true".equalsIgnoreCase( strResponse.trim( ) ) || strResponse.contains( "\"success\":true" );
             }
         }
         catch( Exception e )
         {
-            logError( "Unexpected error during CaptchEtat validation", e );
+            logError( ERROR_VALIDATION, e );
         }
 
         return false;

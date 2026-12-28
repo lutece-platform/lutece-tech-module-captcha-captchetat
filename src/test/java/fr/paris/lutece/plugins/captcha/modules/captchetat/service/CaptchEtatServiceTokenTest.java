@@ -53,6 +53,7 @@ import com.sun.net.httpserver.HttpServer;
 
 import fr.paris.lutece.plugins.captcha.modules.captchetat.business.CaptchEtatData;
 import fr.paris.lutece.test.LuteceTestCase;
+import fr.paris.lutece.util.httpaccess.HttpAccessException;
 
 /**
  * The OAuth token of the CaptchEtat API is cached until its expiry. When the API rejects it before (revocation, secret
@@ -158,7 +159,7 @@ public class CaptchEtatServiceTokenTest extends LuteceTestCase
     {
         String strValidToken = _strValidToken.getAndSet( "T\",\"x\":canarytoken,\"y\":\"" );
         List<String> listMessages = new java.util.concurrent.CopyOnWriteArrayList<>( );
-        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( "lutece.application" );
+        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( CaptchEtatService.class );
         org.apache.logging.log4j.Level level = logger.getLevel( );
         org.apache.logging.log4j.core.appender.AbstractAppender appender = new org.apache.logging.log4j.core.appender.AbstractAppender( "logContent", null, null,
                 true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY )
@@ -188,6 +189,6 @@ public class CaptchEtatServiceTokenTest extends LuteceTestCase
         }
         _strValidToken.set( strValidToken );
         assertTrue( listMessages.stream( ).noneMatch( m -> m.contains( "canary" ) ), listMessages.toString( ) );
-        assertTrue( listMessages.stream( ).anyMatch( m -> m.contains( "Unexpected error during CaptchEtat validation: HttpAccessException" ) ), listMessages.toString( ) );
+        assertTrue( listMessages.stream( ).anyMatch( m -> m.contains( "Unexpected error during CaptchEtat validation: " + HttpAccessException.class.getName( ) ) ), listMessages.toString( ) );
     }
 }
